@@ -12,6 +12,7 @@ jobs:
           flutter-version: "3.35"
           channel: "stable"
       - run: flutter test
+      - run: flutter build web
 
       # Deploy new main commits to Github pages
       - uses: bluefireteam/flutter-gh-pages@v9
