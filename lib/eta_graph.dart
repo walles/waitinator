@@ -113,6 +113,13 @@ class _EtaGraphPainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
 
     for (Observation observation in _state.observations) {
+      final positionsLeft =
+          (_state.target - observation.position) * _state.direction;
+      if (positionsLeft <= 0) {
+        // We have arrived, this one would end up outside of the graph
+        continue;
+      }
+
       final xCoordinate = timeToX(observation.timestamp, bounds);
       final y0 = positionToY(observation.position, bounds);
 
