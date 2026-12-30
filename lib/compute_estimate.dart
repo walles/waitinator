@@ -68,7 +68,7 @@ double _t95(double degreesOfFreedom) {
 ///
 /// Use evaluation/evaluate_forecast.dart to see how well this works.
 EstimateRenderer? computeEstimate(EtaState allObservations) {
-  final state = _untilTarget(allObservations);
+  final state = getUsedObservations(allObservations);
   final first = state[0];
   final last = getLastObservation(state);
   if (last == null) {
@@ -154,9 +154,10 @@ EstimateRenderer? computeEstimate(EtaState allObservations) {
 
     if (latestObservationMs > lastMs) {
       // We have been told the same number again, so all numbers after that one
-      // are still ahead of us.
-      final (fromNowLow, fromNowHigh) =
-          numbers > 1 ? msRange(numbers - 1) : (0.0, 0.0);
+      // are still ahead of us. The current one could end right now, but can
+      // also take a while longer.
+      final fromNowLow = numbers > 1 ? msRange(numbers - 1).$1 : 0.0;
+      final fromNowHigh = msRange(max(numbers - 1, _offset)).$2;
       earliestMs = max(earliestMs, latestObservationMs + fromNowLow);
       latestMs = max(latestMs, latestObservationMs + fromNowHigh);
     }
@@ -200,10 +201,27 @@ EstimateRenderer? computeEstimate(EtaState allObservations) {
       slowEdge: slowEdge);
 }
 
-/// Once we have reached the target we're done, so ignore anything after that
-EtaState _untilTarget(EtaState state) {
+/// The observations to base the estimate on.
+///
+/// Numbers never go backwards. So if somebody enters 500 and then 31, the 500
+/// must have been a mistake. And once we have reached the target we're done, so
+/// anything after that doesn't count.
+EtaState getUsedObservations(EtaState state) {
+  int progress(Observation observation) =>
+      (observation.position - state[0].position) * state.direction;
+
+  final used = [state[0]];
+  for (final observation in state.observations.skip(1)) {
+    while (used.length > 1 && progress(used.last) > progress(observation)) {
+      used.removeLast();
+    }
+    if (progress(observation) >= 0) {
+      used.add(observation);
+    }
+  }
+
   final result = EtaState(state.target);
-  for (final observation in state.observations) {
+  for (final observation in used) {
     result.add(observation);
     if ((state.target - observation.position) * state.direction <= 0) {
       break;

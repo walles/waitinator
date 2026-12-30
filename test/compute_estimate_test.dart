@@ -123,15 +123,33 @@ void main() {
         computeEstimate(createState(4, [(0, 1), (1, 2), (2, 3), (60, 3)]))!;
     final now = DateTime.fromMillisecondsSinceEpoch(60 * 60000);
     expect(estimate.earliest.isBefore(now), isFalse);
-    expect(estimate.latest.isBefore(estimate.earliest), isFalse);
+    expect(estimate.latest.isAfter(now), isTrue);
   });
 
   test('Entries after reaching the target are ignored', () {
-    for (final position in [1, 2, 3]) {
-      final state = createState(3, [(0, 1), (5, 3), (9, position)]);
-      final estimate = computeEstimate(state)!;
-      expect(estimate.earliest, equals(state[1].timestamp));
-      expect(estimate.latest, equals(state[1].timestamp));
+    final state = createState(3, [(0, 1), (5, 3), (9, 3), (12, 4)]);
+    final estimate = computeEstimate(state)!;
+    expect(estimate.earliest, equals(state[1].timestamp));
+    expect(estimate.latest, equals(state[1].timestamp));
+    expect(getUsedObservations(state).length, equals(2));
+  });
+
+  test('Mistyped too high numbers are ignored once corrected', () {
+    final correct = computeEstimate(createState(50, [(0, 10), (9, 31)]))!;
+    for (final mistyped in [49, 50, 500]) {
+      final corrected =
+          computeEstimate(createState(50, [(0, 10), (5, mistyped), (9, 31)]))!;
+      expect(corrected.earliest, equals(correct.earliest));
+      expect(corrected.latest, equals(correct.latest));
+    }
+  });
+
+  test('Going back to the first number gives no estimate', () {
+    for (final position in [10, 5]) {
+      expect(
+          computeEstimate(
+              createState(50, [(0, 10), (3, 30), (5, 500), (9, position)])),
+          isNull);
     }
   });
 

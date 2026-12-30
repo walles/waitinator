@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:waitinator/compute_estimate.dart';
 import 'package:waitinator/eta_state.dart';
 
 import 'estimate_renderer.dart';
@@ -37,7 +38,7 @@ class _EtaGraphPainter extends CustomPainter {
   final BuildContext context;
 
   _EtaGraphPainter(this.context, EtaState state, EstimateRenderer estimate)
-      : _state = state,
+      : _state = getUsedObservations(state),
         _estimate = estimate;
 
   int get lowestNumber {
