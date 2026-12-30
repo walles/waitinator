@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:waitinator/compute_estimate.dart';
 import 'package:waitinator/eta_state.dart';
 
 import 'estimate_renderer.dart';
@@ -37,7 +38,7 @@ class _EtaGraphPainter extends CustomPainter {
   final BuildContext context;
 
   _EtaGraphPainter(this.context, EtaState state, EstimateRenderer estimate)
-      : _state = state,
+      : _state = getUsedObservations(state),
         _estimate = estimate;
 
   int get lowestNumber {
@@ -72,27 +73,16 @@ class _EtaGraphPainter extends CustomPainter {
       ..color = color!
       ..style = PaintingStyle.fill;
 
-    // Source of inspiration:
-    // https://stackoverflow.com/questions/61359457/how-to-draw-a-filled-polygon
-    Path etaPolygon = Path();
-
-    // Start at first observation
-    etaPolygon.moveTo(timeToX(_state[0].timestamp, bounds),
-        positionToY(_state[0].position, bounds));
-
-    // Go to the other end of that observation
-    etaPolygon.lineTo(timeToX(_state[0].timestamp, bounds),
-        positionToY(_state[0].position + _state.direction, bounds));
-
-    // Go to the earliest ETA
-    etaPolygon.lineTo(timeToX(_estimate.earliest, bounds),
-        positionToY(_state.target, bounds));
-
-    // Then to the latest ETA
-    etaPolygon.lineTo(
-        timeToX(_estimate.latest, bounds), positionToY(_state.target, bounds));
-
-    canvas.drawPath(etaPolygon, paint);
+    // Up to the last observation, this shows how uneven we think the pace is.
+    // After that, it shows where that can take us.
+    canvas.drawPath(
+        Path()
+          ..addPolygon([
+            for (final (time, position)
+                in _estimate.fastEdge.followedBy(_estimate.slowEdge.reversed))
+              Offset(timeToX(time, bounds), positionToY(position, bounds))
+          ], true),
+        paint);
   }
 
   double timeToX(DateTime timestamp, Rect bounds) {
@@ -107,7 +97,7 @@ class _EtaGraphPainter extends CustomPainter {
     return xCoordinate;
   }
 
-  double positionToY(int position, Rect bounds) {
+  double positionToY(num position, Rect bounds) {
     final heightPositions = highestNumber - lowestNumber;
 
     final yFraction = (position - lowestNumber) / heightPositions;

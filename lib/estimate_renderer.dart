@@ -9,6 +9,14 @@ class EstimateRenderer {
   final Duration _fastIteration;
   final Duration _slowIteration;
 
+  /// The highest progress we believe in at different points in time, as
+  /// (time, position). Ends by reaching the target at [earliest].
+  final List<(DateTime, double)> fastEdge;
+
+  /// Like [fastEdge], but for the lowest progress. Ends by reaching the target
+  /// at [latest].
+  final List<(DateTime, double)> slowEdge;
+
   static final hhmm = DateFormat.Hm();
 
   /// The [startedQueueing] parameter is when the user first entered the queue.
@@ -23,7 +31,7 @@ class EstimateRenderer {
   /// per-iteration duration
   EstimateRenderer(this.startedQueueing, this.earliest, this.latest,
       this._target, this._fastIteration, this._slowIteration,
-      {DateTime? now})
+      {DateTime? now, this.fastEdge = const [], this.slowEdge = const []})
       : _now = now;
 
   /// Returns a multiline description on when this will happen
