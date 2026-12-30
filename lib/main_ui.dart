@@ -3,12 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_layout_grid/flutter_layout_grid.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:intl/intl.dart';
 import 'package:waitinator/eta_graph.dart';
 import 'package:waitinator/estimate_renderer.dart';
 import 'package:waitinator/eta_state.dart';
-import 'package:waitinator/main.dart';
+import 'package:waitinator/recordings.dart';
 
 import 'observation.dart';
 import 'compute_estimate.dart';
@@ -188,7 +187,7 @@ class _MainUiState extends State<MainUi> {
 
         setState(() {
           widget._state.add(Observation(DateTime.now(), number));
-          GetStorage().write(persistentStateKey, widget._state.serialize());
+          saveOngoing(widget._state);
           _estimate = computeEstimate(widget._state);
         });
 

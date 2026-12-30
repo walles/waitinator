@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:waitinator/recordings.dart';
 
 /// See also `TabbedScreenWrapper`
 class ScreenWrapper extends StatelessWidget {
@@ -35,6 +36,11 @@ class ScreenWrapper extends StatelessWidget {
 
   static List<Widget> actions(BuildContext context) {
     return [
+      IconButton(
+        icon: const Icon(Icons.share),
+        onPressed: () => shareRecordings(context),
+        tooltip: 'Share recordings',
+      ),
       IconButton(
         icon: const Icon(Icons.info),
         onPressed: () {

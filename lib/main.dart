@@ -1,16 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:waitinator/eta_state.dart';
 import 'package:waitinator/observation.dart';
+import 'package:waitinator/recordings.dart';
 
 import 'main_ui.dart';
 import 'screen_wrapper.dart';
 
-const persistentStateKey = "etaState";
-
 void main() async {
-  await GetStorage.init();
+  await initStorage();
 
   const baseColor = Color(0xff0175C2);
 
@@ -47,10 +45,7 @@ class _WaitinatorAppState extends State<WaitinatorApp> {
   void initState() {
     super.initState();
 
-    String? serializedState = GetStorage().read(persistentStateKey);
-    if (serializedState != null) {
-      _state = EtaState.deserialize(serializedState);
-    }
+    _state = loadOngoing();
   }
 
   @override
@@ -83,7 +78,7 @@ class _WaitinatorAppState extends State<WaitinatorApp> {
         }
 
         // First tab, reset!
-        GetStorage().remove(persistentStateKey);
+        finishOngoing();
         setState(() {
           _state = null;
         });
@@ -207,7 +202,7 @@ class _WaitinatorAppState extends State<WaitinatorApp> {
 
         setState(() {
           _state = newState;
-          GetStorage().write(persistentStateKey, newState.serialize());
+          saveOngoing(newState);
         });
       },
       child: goText,
