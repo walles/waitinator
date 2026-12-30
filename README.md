@@ -36,10 +36,10 @@ Otherwise, from the command line:
 flutter run
 ```
 
-To exercise the Android build:
+To exercise the web build:
 
 ```
-flutter build appbundle
+flutter build web
 ```
 
 ### Color Theme
@@ -58,12 +58,10 @@ The color theme of the app has to be set in a number of different places:
   points, one at the actual number and one at the next number.
 - Make a macOS app
 - Reloading the app when it was on the Graph tab should keep it on the Graph tab
-- Add a version / build number on the info screen, verify on both web and
-  Android
+- Add a version / build number on the info screen
 - Hint user to provide more observations if the two ETAs are "too far" apart
 - Bold the lower bound time left number
 - Enable removing / correcting observations
-- Use some kind of variable for the `flutter-version` in [our CI GitHub action](/.github/workflows/test-and-deploy.yaml)
 
 ### Done
 
