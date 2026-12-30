@@ -48,6 +48,9 @@ const _guessWeight = 4;
 const _offset = 0.5;
 const _offsetVariance = 1 / 12;
 
+/// How many pieces to draw the graph edges in, both before and after now
+const _edgeSteps = 50;
+
 /// 95th percentile of Student's t distribution, Cornish-Fisher expansion.
 ///
 /// Having this both as the lower and the upper limit gives us a 90% range.
@@ -92,10 +95,35 @@ EstimateRenderer? computeEstimate(EtaState allObservations) {
   final slowIteration = toDuration(msPerNumber * paceFactor);
 
   final numbersLeft = (state.target - last.position) * state.direction;
+
+  // These are for the graph. Progress is counted from the first observation.
+  final fastEdge = <(DateTime, double)>[];
+  final slowEdge = <(DateTime, double)>[];
+  final targetProgress = (state.target - first.position).abs().toDouble();
+  void addTo(List<(DateTime, double)> edge, double ms, double progress) {
+    final position =
+        first.position + state.direction * min(progress, targetProgress);
+    edge.add((first.timestamp.add(toDuration(ms)), position.toDouble()));
+  }
+
+  // Up to the last observation we follow the average pace. That comes from the
+  // first and the last observations, so we can only be off in between those.
+  for (var i = 0; i <= _edgeSteps; i++) {
+    final done = numbersDone * i / _edgeSteps;
+    final ms = lastMs * i / _edgeSteps;
+    final spread = _t95(weight) * sqrt(variance * done * (1 - i / _edgeSteps));
+
+    // Any number means from that number up to the next one. And we never go
+    // backwards, so we can't be outside of the first and last observations.
+    addTo(fastEdge, ms, min(done + 1 + spread, numbersDone + 1));
+    addTo(slowEdge, ms, max(done - spread, 0));
+  }
+
   if (numbersLeft <= 0) {
     // Already there
     return EstimateRenderer(first.timestamp, last.timestamp, last.timestamp,
-        state.target, fastIteration, slowIteration);
+        state.target, fastIteration, slowIteration,
+        fastEdge: fastEdge, slowEdge: slowEdge);
   }
 
   /// How long will it take to get through this many numbers?
@@ -116,18 +144,49 @@ EstimateRenderer? computeEstimate(EtaState allObservations) {
     return (ms / factor, ms * factor);
   }
 
-  var (earliestMs, latestMs) = msRange(numbersLeft - _offset);
-  earliestMs += lastMs;
-  latestMs += lastMs;
-
   final latestObservationMs = msFromStart(state.last);
+
+  /// When will we have moved this many numbers from the last observation?
+  (double, double) arrivalRange(double numbers) {
+    var (earliestMs, latestMs) = msRange(numbers - _offset);
+    earliestMs += lastMs;
+    latestMs += lastMs;
+
+    if (latestObservationMs > lastMs) {
+      // We have been told the same number again, so all numbers after that one
+      // are still ahead of us.
+      final (fromNowLow, fromNowHigh) =
+          numbers > 1 ? msRange(numbers - 1) : (0.0, 0.0);
+      earliestMs = max(earliestMs, latestObservationMs + fromNowLow);
+      latestMs = max(latestMs, latestObservationMs + fromNowHigh);
+    }
+    return (earliestMs, latestMs);
+  }
+
+  final (earliestMs, latestMs) = arrivalRange(numbersLeft.toDouble());
+
   if (latestObservationMs > lastMs) {
-    // We have been told the same number again, so all numbers after that one
-    // are still ahead of us.
-    final (fromNowLow, fromNowHigh) =
-        numbersLeft > 1 ? msRange(numbersLeft - 1.0) : (0.0, 0.0);
-    earliestMs = max(earliestMs, latestObservationMs + fromNowLow);
-    latestMs = max(latestMs, latestObservationMs + fromNowHigh);
+    // We know we were on the same number all this time
+    addTo(fastEdge, latestObservationMs, numbersDone + 1);
+    addTo(slowEdge, latestObservationMs, numbersDone.toDouble());
+  }
+
+  final future = <(double, double, double)>[];
+  var slowestMs = latestMs;
+  for (var i = _edgeSteps; i >= 0; i--) {
+    // Squared for more points close to now, that's where the edges curve
+    final fraction = pow(i / _edgeSteps, 2).toDouble();
+    final numbers = 1 + (numbersLeft - 1) * fraction;
+    final (fastMs, slowMs) = arrivalRange(numbers);
+
+    // For just a few numbers, the uncertainty can be larger than for more of
+    // them. But we can't get to an earlier number after a later one.
+    slowestMs = min(slowestMs, slowMs);
+    future.add((fastMs, slowestMs, numbersDone + numbers));
+  }
+  for (final (fastMs, slowMs, progress) in future.reversed) {
+    addTo(fastEdge, fastMs, progress);
+    addTo(slowEdge, slowMs, progress);
   }
 
   return EstimateRenderer(
@@ -136,7 +195,9 @@ EstimateRenderer? computeEstimate(EtaState allObservations) {
       first.timestamp.add(toDuration(latestMs)),
       state.target,
       fastIteration,
-      slowIteration);
+      slowIteration,
+      fastEdge: fastEdge,
+      slowEdge: slowEdge);
 }
 
 /// Once we have reached the target we're done, so ignore anything after that

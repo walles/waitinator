@@ -62,11 +62,6 @@ class _EtaGraphPainter extends CustomPainter {
   }
 
   void _paintEtaPolygon(Canvas canvas, Rect bounds) {
-    if (!_state.last.timestamp.isBefore(_estimate.latest)) {
-      // Already there, nothing left to estimate
-      return;
-    }
-
     // Pick a color between background and onSurface. "0.25" is from manual
     // testing, I found being that close to the background color looked good for
     // both light and dark UI themes.
@@ -77,28 +72,16 @@ class _EtaGraphPainter extends CustomPainter {
       ..color = color!
       ..style = PaintingStyle.fill;
 
-    // Source of inspiration:
-    // https://stackoverflow.com/questions/61359457/how-to-draw-a-filled-polygon
-    Path etaPolygon = Path();
-
-    // Start at the latest observation, what's before that is known already
-    final latest = _state.last;
-    etaPolygon.moveTo(timeToX(latest.timestamp, bounds),
-        positionToY(latest.position, bounds));
-
-    // Go to the other end of that observation
-    etaPolygon.lineTo(timeToX(latest.timestamp, bounds),
-        positionToY(latest.position + _state.direction, bounds));
-
-    // Go to the earliest ETA
-    etaPolygon.lineTo(timeToX(_estimate.earliest, bounds),
-        positionToY(_state.target, bounds));
-
-    // Then to the latest ETA
-    etaPolygon.lineTo(
-        timeToX(_estimate.latest, bounds), positionToY(_state.target, bounds));
-
-    canvas.drawPath(etaPolygon, paint);
+    // Up to the last observation, this shows how uneven we think the pace is.
+    // After that, it shows where that can take us.
+    canvas.drawPath(
+        Path()
+          ..addPolygon([
+            for (final (time, position)
+                in _estimate.fastEdge.followedBy(_estimate.slowEdge.reversed))
+              Offset(timeToX(time, bounds), positionToY(position, bounds))
+          ], true),
+        paint);
   }
 
   double timeToX(DateTime timestamp, Rect bounds) {
@@ -113,7 +96,7 @@ class _EtaGraphPainter extends CustomPainter {
     return xCoordinate;
   }
 
-  double positionToY(int position, Rect bounds) {
+  double positionToY(num position, Rect bounds) {
     final heightPositions = highestNumber - lowestNumber;
 
     final yFraction = (position - lowestNumber) / heightPositions;
