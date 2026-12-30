@@ -62,6 +62,11 @@ class _EtaGraphPainter extends CustomPainter {
   }
 
   void _paintEtaPolygon(Canvas canvas, Rect bounds) {
+    if (!_state.last.timestamp.isBefore(_estimate.latest)) {
+      // Already there, nothing left to estimate
+      return;
+    }
+
     // Pick a color between background and onSurface. "0.25" is from manual
     // testing, I found being that close to the background color looked good for
     // both light and dark UI themes.
@@ -76,13 +81,14 @@ class _EtaGraphPainter extends CustomPainter {
     // https://stackoverflow.com/questions/61359457/how-to-draw-a-filled-polygon
     Path etaPolygon = Path();
 
-    // Start at first observation
-    etaPolygon.moveTo(timeToX(_state[0].timestamp, bounds),
-        positionToY(_state[0].position, bounds));
+    // Start at the latest observation, what's before that is known already
+    final latest = _state.last;
+    etaPolygon.moveTo(timeToX(latest.timestamp, bounds),
+        positionToY(latest.position, bounds));
 
     // Go to the other end of that observation
-    etaPolygon.lineTo(timeToX(_state[0].timestamp, bounds),
-        positionToY(_state[0].position + _state.direction, bounds));
+    etaPolygon.lineTo(timeToX(latest.timestamp, bounds),
+        positionToY(latest.position + _state.direction, bounds));
 
     // Go to the earliest ETA
     etaPolygon.lineTo(timeToX(_estimate.earliest, bounds),
