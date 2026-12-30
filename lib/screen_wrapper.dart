@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:waitinator/recordings.dart';
 
 /// See also `TabbedScreenWrapper`
 class ScreenWrapper extends StatelessWidget {
@@ -36,6 +37,11 @@ class ScreenWrapper extends StatelessWidget {
   static List<Widget> actions(BuildContext context) {
     return [
       IconButton(
+        icon: const Icon(Icons.share),
+        onPressed: () => shareRecordings(context),
+        tooltip: 'Share recorded queues',
+      ),
+      IconButton(
         icon: const Icon(Icons.info),
         onPressed: () {
           showAboutDialog(
@@ -60,7 +66,11 @@ class ScreenWrapper extends StatelessWidget {
               " front of the queue. "),
       _link("Source code available",
           Uri.parse("https://github.com/walles/waitinator")),
-      const TextSpan(text: "!"),
+      const TextSpan(
+          text: "!\n\n"
+              "Queues you close are recorded on this device only. To help"
+              " improve the forecasts, use the share button to send them to the"
+              " developer."),
     ]));
   }
 

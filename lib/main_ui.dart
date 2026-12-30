@@ -3,12 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_layout_grid/flutter_layout_grid.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:intl/intl.dart';
 import 'package:waitinator/eta_graph.dart';
 import 'package:waitinator/estimate_renderer.dart';
 import 'package:waitinator/eta_state.dart';
-import 'package:waitinator/main.dart';
+import 'package:waitinator/recordings.dart';
 
 import 'observation.dart';
 import 'compute_estimate.dart';
@@ -20,8 +19,7 @@ class MainUi extends StatefulWidget {
   final int currentTabIndex;
   final void Function(int)? onTabChanged;
 
-  /// `onClose()` will be called when the top-left-corner-X is pressed, after
-  /// the `EtaScreen` finishes shutting down.
+  /// `onClose()` will be called when the top-left-corner-X is pressed
   const MainUi(
     EtaState state,
     Null Function() onClose, {
@@ -53,6 +51,12 @@ class _MainUiState extends State<MainUi> {
     // Tick the _currentTimeText() rendering
     _tickCurrentTimeText = Timer.periodic(
         const Duration(milliseconds: 500), (Timer t) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _tickCurrentTimeText.cancel();
+    super.dispose();
   }
 
   @override
@@ -100,10 +104,7 @@ class _MainUiState extends State<MainUi> {
         numbersTab,
         etaGraphWidget,
       ],
-      () {
-        _tickCurrentTimeText.cancel();
-        widget._onClose();
-      },
+      widget._onClose,
       currentTabIndex: widget.currentTabIndex,
       onTabChanged: widget.onTabChanged,
     );
@@ -188,7 +189,7 @@ class _MainUiState extends State<MainUi> {
 
         setState(() {
           widget._state.add(Observation(DateTime.now(), number));
-          GetStorage().write(persistentStateKey, widget._state.serialize());
+          saveOngoing(widget._state);
           _estimate = computeEstimate(widget._state);
         });
 

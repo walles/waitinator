@@ -1,16 +1,16 @@
+import 'dart:developer' as developer;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:waitinator/eta_state.dart';
 import 'package:waitinator/observation.dart';
+import 'package:waitinator/recordings.dart';
 
 import 'main_ui.dart';
 import 'screen_wrapper.dart';
 
-const persistentStateKey = "etaState";
-
 void main() async {
-  await GetStorage.init();
+  await initStorage();
 
   const baseColor = Color(0xff0175C2);
 
@@ -47,10 +47,7 @@ class _WaitinatorAppState extends State<WaitinatorApp> {
   void initState() {
     super.initState();
 
-    String? serializedState = GetStorage().read(persistentStateKey);
-    if (serializedState != null) {
-      _state = EtaState.deserialize(serializedState);
-    }
+    _state = loadOngoing();
   }
 
   @override
@@ -83,10 +80,7 @@ class _WaitinatorAppState extends State<WaitinatorApp> {
         }
 
         // First tab, reset!
-        GetStorage().remove(persistentStateKey);
-        setState(() {
-          _state = null;
-        });
+        _finish();
       },
       currentTabIndex: _currentTabIndex,
       onTabChanged: (int index) {
@@ -95,6 +89,25 @@ class _WaitinatorAppState extends State<WaitinatorApp> {
         });
       },
     );
+  }
+
+  Future<void> _finish() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await finishOngoing(DateTime.now());
+    } catch (e) {
+      developer.log("Saving the recording failed", error: e);
+      messenger.showSnackBar(const SnackBar(
+          content: Text("Unable to save the recording, keeping the queue")));
+      return;
+    }
+
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _state = null;
+    });
   }
 
   /// "Number I want to get to: ___"
@@ -207,7 +220,7 @@ class _WaitinatorAppState extends State<WaitinatorApp> {
 
         setState(() {
           _state = newState;
-          GetStorage().write(persistentStateKey, newState.serialize());
+          saveOngoing(newState);
         });
       },
       child: goText,

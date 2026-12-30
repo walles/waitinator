@@ -42,6 +42,34 @@ To exercise the web build:
 flutter build web
 ```
 
+### Recordings
+
+The point of the recordings is to improve the forecasts, by checking them against
+real queues. See [`evaluate_forecast.dart`](evaluation/evaluate_forecast.dart),
+which so far uses simulated queues only.
+
+Closing a queue in the app moves it to a list of recordings, kept on the device
+only. The share button shares all of them as text, one line per queue:
+
+```
+target position timestamp position timestamp ...
+```
+
+Timestamps are milliseconds since the epoch. The ongoing queue, if any, comes
+last, so it will be in later shares as well, with more entries.
+
+To analyze recordings:
+
+- The same queue can be in several shares. Queues with the same target and first
+  timestamp are the same one, so keep the longest.
+- Treat the last position as the one you were waiting for, whatever the target
+  says. People close the app without entering the target, or give up.
+- A timestamp says when somebody looked, not when the position changed. The last
+  position was reached some time after the last entry with a different position,
+  and no later than the first entry with the last position.
+- Positions can be mistyped.
+- `EtaState.deserialize()` parses a line.
+
 ### Color Theme
 
 The color theme of the app has to be set in a number of different places:
@@ -90,3 +118,4 @@ The color theme of the app has to be set in a number of different places:
   again. On web, we used to crash on the periodic 0.5s timer.
 - Replace the ETA algorithm. It now estimates how uneven the pace is, and aims
   for a 90% chance of you being served within the ETA span.
+- Record queues on the device, and add a button for sharing the recordings
