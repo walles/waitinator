@@ -19,8 +19,7 @@ class MainUi extends StatefulWidget {
   final int currentTabIndex;
   final void Function(int)? onTabChanged;
 
-  /// `onClose()` will be called when the top-left-corner-X is pressed, after
-  /// the `EtaScreen` finishes shutting down.
+  /// `onClose()` will be called when the top-left-corner-X is pressed
   const MainUi(
     EtaState state,
     Null Function() onClose, {
@@ -52,6 +51,12 @@ class _MainUiState extends State<MainUi> {
     // Tick the _currentTimeText() rendering
     _tickCurrentTimeText = Timer.periodic(
         const Duration(milliseconds: 500), (Timer t) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _tickCurrentTimeText.cancel();
+    super.dispose();
   }
 
   @override
@@ -99,10 +104,7 @@ class _MainUiState extends State<MainUi> {
         numbersTab,
         etaGraphWidget,
       ],
-      () {
-        _tickCurrentTimeText.cancel();
-        widget._onClose();
-      },
+      widget._onClose,
       currentTabIndex: widget.currentTabIndex,
       onTabChanged: widget.onTabChanged,
     );

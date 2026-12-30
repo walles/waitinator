@@ -39,7 +39,7 @@ class ScreenWrapper extends StatelessWidget {
       IconButton(
         icon: const Icon(Icons.share),
         onPressed: () => shareRecordings(context),
-        tooltip: 'Share recordings',
+        tooltip: 'Share recorded queues',
       ),
       IconButton(
         icon: const Icon(Icons.info),
@@ -66,7 +66,11 @@ class ScreenWrapper extends StatelessWidget {
               " front of the queue. "),
       _link("Source code available",
           Uri.parse("https://github.com/walles/waitinator")),
-      const TextSpan(text: "!"),
+      const TextSpan(
+          text: "!\n\n"
+              "Queues you close are recorded on this device only. To help"
+              " improve the forecasts, use the share button to send them to the"
+              " developer."),
     ]));
   }
 

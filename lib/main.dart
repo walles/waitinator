@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:waitinator/eta_state.dart';
@@ -78,10 +80,7 @@ class _WaitinatorAppState extends State<WaitinatorApp> {
         }
 
         // First tab, reset!
-        finishOngoing();
-        setState(() {
-          _state = null;
-        });
+        _finish();
       },
       currentTabIndex: _currentTabIndex,
       onTabChanged: (int index) {
@@ -90,6 +89,25 @@ class _WaitinatorAppState extends State<WaitinatorApp> {
         });
       },
     );
+  }
+
+  Future<void> _finish() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await finishOngoing(DateTime.now());
+    } catch (e) {
+      developer.log("Saving the recording failed", error: e);
+      messenger.showSnackBar(const SnackBar(
+          content: Text("Unable to save the recording, keeping the queue")));
+      return;
+    }
+
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _state = null;
+    });
   }
 
   /// "Number I want to get to: ___"

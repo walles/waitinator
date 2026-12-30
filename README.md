@@ -44,6 +44,10 @@ flutter build web
 
 ### Recordings
 
+The point of the recordings is to improve the forecasts, by checking them against
+real queues. See [`evaluate_forecast.dart`](evaluation/evaluate_forecast.dart),
+which so far uses simulated queues only.
+
 Closing a queue in the app moves it to a list of recordings, kept on the device
 only. The share button shares all of them as text, one line per queue:
 
