@@ -61,4 +61,103 @@ void main() {
         reason:
             "Latest ETA ${actualEta.latest} should have been after $expectedEta");
   });
+
+  /// Observations are (minute, position)
+  EtaState createState(int target, List<(num, int)> observations) {
+    final state = EtaState(target);
+    for (final (minute, position) in observations) {
+      state.add(Observation(
+          DateTime.fromMillisecondsSinceEpoch((minute * 60000).round()),
+          position));
+    }
+    return state;
+  }
+
+  Duration width(EtaState state) {
+    final estimate = computeEstimate(state)!;
+    return estimate.latest.difference(estimate.earliest);
+  }
+
+  test('Same observations give the same estimate', () {
+    final state = createState(20, [(0, 1), (3, 4), (7, 6)]);
+    final a = computeEstimate(state)!;
+    final b = computeEstimate(state)!;
+    expect(a.earliest, equals(b.earliest));
+    expect(a.latest, equals(b.latest));
+  });
+
+  test('Counting up and counting down give the same estimate', () {
+    final up = computeEstimate(createState(20, [(0, 1), (3, 4), (7, 6)]))!;
+    final down = computeEstimate(createState(0, [(0, 19), (3, 16), (7, 14)]))!;
+    expect(up.earliest, equals(down.earliest));
+    expect(up.latest, equals(down.latest));
+  });
+
+  test('An uneven pace gives a wider range than an even one', () {
+    final even =
+        createState(40, [(0, 0), (5, 5), (10, 10), (15, 15), (20, 20)]);
+    final uneven =
+        createState(40, [(0, 0), (1, 5), (10, 10), (11, 15), (20, 20)]);
+    expect(width(uneven), greaterThan(width(even)));
+  });
+
+  test('More observations of an even pace give a narrower range', () {
+    final few = createState(40, [(0, 0), (20, 20)]);
+    final many =
+        createState(40, [(0, 0), (4, 4), (8, 8), (12, 12), (16, 16), (20, 20)]);
+    expect(width(many), lessThan(width(few)));
+  });
+
+  test('Being stuck on the same number moves the estimate forward', () {
+    final before = computeEstimate(createState(5, [(0, 1), (1, 2), (2, 3)]))!;
+    final after =
+        computeEstimate(createState(5, [(0, 1), (1, 2), (2, 3), (60, 3)]))!;
+    final now = DateTime.fromMillisecondsSinceEpoch(60 * 60000);
+    expect(after.earliest.isAfter(before.earliest), isTrue);
+    expect(after.earliest.isAfter(now), isTrue);
+    expect(after.latest.isAfter(after.earliest), isTrue);
+  });
+
+  test('Being stuck on the last number before the target', () {
+    final estimate =
+        computeEstimate(createState(4, [(0, 1), (1, 2), (2, 3), (60, 3)]))!;
+    final now = DateTime.fromMillisecondsSinceEpoch(60 * 60000);
+    expect(estimate.earliest.isBefore(now), isFalse);
+    expect(estimate.latest.isBefore(estimate.earliest), isFalse);
+  });
+
+  test('Entries after reaching the target are ignored', () {
+    for (final position in [1, 2, 3]) {
+      final state = createState(3, [(0, 1), (5, 3), (9, position)]);
+      final estimate = computeEstimate(state)!;
+      expect(estimate.earliest, equals(state[1].timestamp));
+      expect(estimate.latest, equals(state[1].timestamp));
+    }
+  });
+
+  test('Starting at the target gives no estimate', () {
+    expect(computeEstimate(createState(3, [(0, 3), (5, 2)])), isNull);
+  });
+
+  test('An extremely uneven pace gives a sane range', () {
+    for (final state in [
+      createState(31, [(0, 1), (20, 2), (21, 30)]),
+      createState(60, [(0, 1), (30, 2), (32, 50)]),
+      createState(1000, [(0, 1), (600, 2), (600.01, 999)]),
+    ]) {
+      final estimate = computeEstimate(state)!;
+      final soFar = state.last.timestamp.difference(state[0].timestamp);
+      expect(estimate.latest.difference(state.last.timestamp),
+          lessThan(soFar * 20));
+    }
+  });
+
+  test('Reaching or passing the target means we are there', () {
+    for (final position in [4, 5]) {
+      final state = createState(4, [(0, 1), (2, 3), (3, position)]);
+      final estimate = computeEstimate(state)!;
+      expect(estimate.earliest, equals(state.last.timestamp));
+      expect(estimate.latest, equals(state.last.timestamp));
+    }
+  });
 }

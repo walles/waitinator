@@ -52,10 +52,6 @@ The color theme of the app has to be set in a number of different places:
 
 ## TODO
 
-- Replace the ETA algorithm. We should use the least-squares method to get a
-  line through all points, then pick the ETA span so that 90% or more of all
-  observations end up between the lines. Each observation should count as two
-  points, one at the actual number and one at the next number.
 - Make a macOS app
 - Reloading the app when it was on the Graph tab should keep it on the Graph tab
 - Add a version / build number on the info screen
@@ -93,3 +89,5 @@ The color theme of the app has to be set in a number of different places:
 - Test graph with both light and dark theme
 - Don't crash when going to the second screen and then back to the first screen
   again. On web, we used to crash on the periodic 0.5s timer.
+- Replace the ETA algorithm. It now estimates how uneven the pace is, and aims
+  for a 90% chance of you being served within the ETA span.

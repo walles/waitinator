@@ -62,7 +62,7 @@ class _MainUiState extends State<MainUi> {
       estimateWidget = const Text(""
           "Need more observations.\n"
           "\n"
-          "Enter the next position once you get there and I'll start calculating!");
+          "Enter the current position whenever you check. Once it has changed, I'll start calculating!");
     } else {
       estimateWidget = Text(
         _estimate.toString(),
@@ -85,8 +85,8 @@ class _MainUiState extends State<MainUi> {
       etaGraphWidget = const Text(""
           "Need more observations.\n"
           "\n"
-          "Go back to the observations entry tab and enter the next position"
-          ", then I'll get you a graph!");
+          "Go back to the observations entry tab and enter the current position"
+          " whenever you check. Once it has changed, I'll get you a graph!");
     } else {
       etaGraphWidget = EtaGraph(widget._state, _estimate!);
     }
