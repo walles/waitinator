@@ -129,6 +129,21 @@ void main() {
     expect(long, greaterThan(notStuck * 1.5));
   });
 
+  test('Getting further never takes less time', () {
+    final observations = [(0, 30), (6, 26), (13, 20), (16, 17)];
+    for (final repeated in <(num, int)>[(16, 17), (17, 17), (28, 17)]) {
+      var previous =
+          computeEstimate(createState(16, [...observations, repeated]))!;
+      for (var target = 15; target >= 0; target--) {
+        final estimate =
+            computeEstimate(createState(target, [...observations, repeated]))!;
+        expect(estimate.earliest.isBefore(previous.earliest), isFalse);
+        expect(estimate.latest.isAfter(previous.latest), isTrue);
+        previous = estimate;
+      }
+    }
+  });
+
   test('Being stuck on the last number before the target', () {
     final estimate =
         computeEstimate(createState(4, [(0, 1), (1, 2), (2, 3), (60, 3)]))!;

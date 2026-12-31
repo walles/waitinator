@@ -133,8 +133,8 @@ EstimateRenderer? computeEstimate(EtaState allObservations) {
         averagePace: averagePace);
   }
 
-  /// How long will it take to get through this many numbers?
-  (double, double) msRange(double numbers) {
+  /// How much faster or slower than the average pace can this many numbers be?
+  double uncertainty(double numbers) {
     // This comes from how uneven the coming numbers are, from not being sure
     // about the pace, and from not knowing the offsets of the last observation
     // (affects both the pace and what's left) and the first one (affects only
@@ -146,27 +146,34 @@ EstimateRenderer? computeEstimate(EtaState allObservations) {
 
     // Dividing and multiplying by the same factor keeps the time positive, and
     // makes room for being very late.
-    final factor = exp(_t95(weight) * sqrt(relativeVariance));
-    final ms = numbers * msPerNumber;
-    return (ms / factor, ms * factor);
+    return exp(_t95(weight) * sqrt(relativeVariance));
   }
 
   /// When will we have moved this many numbers from the last observation?
   (double, double) arrivalRange(double numbers) {
-    var (earliestMs, latestMs) = msRange(numbers - _offset);
-    earliestMs += lastMs;
-    latestMs += lastMs;
+    /// Moving on from this time, with some of the current number already done
+    (double, double) rangeFrom(double ms, double alreadyDone) {
+      // At best, we go fast through what's left
+      final left = numbers - alreadyDone;
+      final fastest = left > 0 ? left / uncertainty(left) : 0;
 
-    if (latestObservationMs > lastMs) {
-      // We have been told the same number again, so all numbers after that one
-      // are still ahead of us. The current one could end right now, but can
-      // also take a while longer.
-      final fromNowLow = numbers > 1 ? msRange(numbers - 1).$1 : 0.0;
-      final fromNowHigh = msRange(max(numbers - 1, _offset)).$2;
-      earliestMs = max(earliestMs, latestObservationMs + fromNowLow);
-      latestMs = max(latestMs, latestObservationMs + fromNowHigh);
+      // At worst, the current number is a slow one, including the part of it
+      // that we have already done
+      final slowest = numbers * uncertainty(numbers) - alreadyDone;
+
+      return (ms + msPerNumber * fastest, ms + msPerNumber * slowest);
     }
-    return (earliestMs, latestMs);
+
+    final (earliestMs, latestMs) = rangeFrom(lastMs, _offset);
+    if (latestObservationMs <= lastMs) {
+      return (earliestMs, latestMs);
+    }
+
+    // We have been told the same number again, so all numbers after that one
+    // are still ahead of us. The current one could end right now.
+    final (earliestFromNowMs, latestFromNowMs) =
+        rangeFrom(latestObservationMs, 1);
+    return (max(earliestMs, earliestFromNowMs), max(latestMs, latestFromNowMs));
   }
 
   final (earliestMs, latestMs) = arrivalRange(numbersLeft.toDouble());
@@ -176,22 +183,13 @@ EstimateRenderer? computeEstimate(EtaState allObservations) {
   addTo(fastEdge, latestObservationMs, numbersDone + 1);
   addTo(slowEdge, latestObservationMs, numbersDone.toDouble());
 
-  final future = <(double, double, double)>[];
-  var slowestMs = latestMs;
-  for (var i = _edgeSteps; i >= 0; i--) {
+  for (var i = 0; i <= _edgeSteps; i++) {
     // Squared for more points close to now, that's where the edges curve
     final fraction = pow(i / _edgeSteps, 2).toDouble();
     final numbers = 1 + (numbersLeft - 1) * fraction;
     final (fastMs, slowMs) = arrivalRange(numbers);
-
-    // For just a few numbers, the uncertainty can be larger than for more of
-    // them. But we can't get to an earlier number after a later one.
-    slowestMs = min(slowestMs, slowMs);
-    future.add((fastMs, slowestMs, numbersDone + numbers));
-  }
-  for (final (fastMs, slowMs, progress) in future.reversed) {
-    addTo(fastEdge, fastMs, progress);
-    addTo(slowEdge, slowMs, progress);
+    addTo(fastEdge, fastMs, numbersDone + numbers);
+    addTo(slowEdge, slowMs, numbersDone + numbers);
   }
 
   return EstimateRenderer(
