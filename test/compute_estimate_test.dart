@@ -171,7 +171,7 @@ void main() {
       createState(99999, [(0, 1), (600, 2), (601, 900)]),
     ]) {
       final estimate = computeEstimate(state)!;
-      final last = getLastObservation(state)!;
+      final last = state[state.length - 1];
       expect(estimate.fastEdge.first,
           equals((last.timestamp, last.position + state.direction)));
       expect(estimate.slowEdge.first, equals((last.timestamp, last.position)));

@@ -159,14 +159,10 @@ EstimateRenderer? computeEstimate(EtaState allObservations) {
 
   final (earliestMs, latestMs) = arrivalRange(numbersLeft.toDouble());
 
-  // Any number means from that number up to the next one
-  addTo(fastEdge, lastMs, numbersDone + 1);
-  addTo(slowEdge, lastMs, numbersDone.toDouble());
-  if (latestObservationMs > lastMs) {
-    // We know we were on the same number all this time
-    addTo(fastEdge, latestObservationMs, numbersDone + 1);
-    addTo(slowEdge, latestObservationMs, numbersDone.toDouble());
-  }
+  // Any number means from that number up to the next one. If we have been told
+  // the same number again, we know we were still on it by then.
+  addTo(fastEdge, latestObservationMs, numbersDone + 1);
+  addTo(slowEdge, latestObservationMs, numbersDone.toDouble());
 
   final future = <(double, double, double)>[];
   var slowestMs = latestMs;
