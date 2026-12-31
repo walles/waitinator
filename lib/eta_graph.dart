@@ -56,6 +56,7 @@ class _EtaGraphPainter extends CustomPainter {
     _paintEtaPolygon(canvas, bounds);
     _paintAxes(canvas, bounds);
     _paintVerticalEtaLines(canvas, bounds);
+    _paintAveragePace(canvas, bounds);
     _paintSamples(canvas, bounds);
 
     // FIXME: Paint a vertical line at "now"? This would require us to regularly
@@ -73,8 +74,7 @@ class _EtaGraphPainter extends CustomPainter {
       ..color = color!
       ..style = PaintingStyle.fill;
 
-    // Up to the last observation, this shows how uneven we think the pace is.
-    // After that, it shows where that can take us.
+    // This shows where we can get to from the last observation
     canvas.drawPath(
         Path()
           ..addPolygon([
@@ -104,6 +104,24 @@ class _EtaGraphPainter extends CustomPainter {
     final yCoordinate = bounds.bottom - bounds.height * yFraction;
 
     return yCoordinate;
+  }
+
+  void _paintAveragePace(Canvas canvas, Rect bounds) {
+    final paint = Paint()
+      ..strokeWidth = _lineWidth / 2
+      ..color = Theme.of(context).colorScheme.onSurface
+      ..style = PaintingStyle.stroke;
+
+    final [from, to] = [
+      for (final (time, position) in _estimate.averagePace)
+        Offset(timeToX(time, bounds), positionToY(position, bounds))
+    ];
+
+    // Once we have arrived, the line continues past the target
+    canvas.save();
+    canvas.clipRect(bounds);
+    canvas.drawLine(from, to, paint);
+    canvas.restore();
   }
 
   void _paintSamples(Canvas canvas, Rect bounds) {

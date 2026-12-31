@@ -9,8 +9,13 @@ class EstimateRenderer {
   final Duration _fastIteration;
   final Duration _slowIteration;
 
+  /// The average pace so far, as the (time, position) end points of a line from
+  /// the first observation to the last one.
+  final List<(DateTime, double)> averagePace;
+
   /// The highest progress we believe in at different points in time, as
-  /// (time, position). Ends by reaching the target at [earliest].
+  /// (time, position). Starts at the last observation and ends by reaching the
+  /// target at [earliest]. Empty if we have already arrived.
   final List<(DateTime, double)> fastEdge;
 
   /// Like [fastEdge], but for the lowest progress. Ends by reaching the target
@@ -31,7 +36,10 @@ class EstimateRenderer {
   /// per-iteration duration
   EstimateRenderer(this.startedQueueing, this.earliest, this.latest,
       this._target, this._fastIteration, this._slowIteration,
-      {DateTime? now, this.fastEdge = const [], this.slowEdge = const []})
+      {DateTime? now,
+      this.averagePace = const [],
+      this.fastEdge = const [],
+      this.slowEdge = const []})
       : _now = now;
 
   /// Returns a multiline description on when this will happen

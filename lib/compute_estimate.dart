@@ -48,7 +48,7 @@ const _guessWeight = 4;
 const _offset = 0.5;
 const _offsetVariance = 1 / 12;
 
-/// How many pieces to draw the graph edges in, both before and after now
+/// How many pieces to draw the graph edges in
 const _edgeSteps = 50;
 
 /// 95th percentile of Student's t distribution, Cornish-Fisher expansion.
@@ -106,24 +106,17 @@ EstimateRenderer? computeEstimate(EtaState allObservations) {
     edge.add((first.timestamp.add(toDuration(ms)), position.toDouble()));
   }
 
-  // Up to the last observation we follow the average pace. That comes from the
-  // first and the last observations, so we can only be off in between those.
-  for (var i = 0; i <= _edgeSteps; i++) {
-    final done = numbersDone * i / _edgeSteps;
-    final ms = lastMs * i / _edgeSteps;
-    final spread = _t95(weight) * sqrt(variance * done * (1 - i / _edgeSteps));
-
-    // Any number means from that number up to the next one. And we never go
-    // backwards, so we can't be outside of the first and last observations.
-    addTo(fastEdge, ms, min(done + 1 + spread, numbersDone + 1));
-    addTo(slowEdge, ms, max(done - spread, 0));
-  }
+  // On average we're half way through the numbers we have been told
+  final averagePace = [
+    for (final observation in [first, last])
+      (observation.timestamp, observation.position + state.direction * _offset)
+  ];
 
   if (numbersLeft <= 0) {
     // Already there
     return EstimateRenderer(first.timestamp, last.timestamp, last.timestamp,
         state.target, fastIteration, slowIteration,
-        fastEdge: fastEdge, slowEdge: slowEdge);
+        averagePace: averagePace);
   }
 
   /// How long will it take to get through this many numbers?
@@ -166,6 +159,9 @@ EstimateRenderer? computeEstimate(EtaState allObservations) {
 
   final (earliestMs, latestMs) = arrivalRange(numbersLeft.toDouble());
 
+  // Any number means from that number up to the next one
+  addTo(fastEdge, lastMs, numbersDone + 1);
+  addTo(slowEdge, lastMs, numbersDone.toDouble());
   if (latestObservationMs > lastMs) {
     // We know we were on the same number all this time
     addTo(fastEdge, latestObservationMs, numbersDone + 1);
@@ -197,6 +193,7 @@ EstimateRenderer? computeEstimate(EtaState allObservations) {
       state.target,
       fastIteration,
       slowIteration,
+      averagePace: averagePace,
       fastEdge: fastEdge,
       slowEdge: slowEdge);
 }

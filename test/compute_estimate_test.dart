@@ -153,20 +153,19 @@ void main() {
     }
   });
 
-  test('Graph edges go from the first observation to the ETAs', () {
+  test('Graph edges go from the last observation to the ETAs', () {
     for (final state in [
       createState(123, [(0, 53), (6, 60), (15, 66)]),
       createState(0, [(0, 10), (3, 8)]),
       createState(0, [(0, 10), (3, 8), (15, 8)]),
       createState(0, [(0, 10), (3, 1), (15, 1)]),
-      createState(0, [(0, 5), (3, 3), (6, 0)]),
       createState(99999, [(0, 1), (600, 2), (601, 900)]),
     ]) {
       final estimate = computeEstimate(state)!;
-      final start = state[0].position;
+      final last = getLastObservation(state)!;
       expect(estimate.fastEdge.first,
-          equals((state[0].timestamp, start + state.direction)));
-      expect(estimate.slowEdge.first, equals((state[0].timestamp, start)));
+          equals((last.timestamp, last.position + state.direction)));
+      expect(estimate.slowEdge.first, equals((last.timestamp, last.position)));
       expect(estimate.fastEdge.last, equals((estimate.earliest, state.target)));
       expect(estimate.slowEdge.last, equals((estimate.latest, state.target)));
 
@@ -176,6 +175,25 @@ void main() {
         }
       }
     }
+  });
+
+  test('Average pace goes from the first observation to the last', () {
+    final up = createState(123, [(0, 53), (6, 60), (15, 66), (20, 66)]);
+    expect(computeEstimate(up)!.averagePace,
+        equals([(up[0].timestamp, 53.5), (up[2].timestamp, 66.5)]));
+
+    final down = createState(0, [(0, 10), (3, 8)]);
+    expect(computeEstimate(down)!.averagePace,
+        equals([(down[0].timestamp, 9.5), (down[1].timestamp, 7.5)]));
+  });
+
+  test('There is nothing to extrapolate after arriving', () {
+    final state = createState(0, [(0, 5), (3, 3), (6, 0)]);
+    final estimate = computeEstimate(state)!;
+    expect(estimate.fastEdge, isEmpty);
+    expect(estimate.slowEdge, isEmpty);
+    expect(estimate.averagePace,
+        equals([(state[0].timestamp, 4.5), (state[2].timestamp, -0.5)]));
   });
 
   test('Starting at the target gives no estimate', () {
