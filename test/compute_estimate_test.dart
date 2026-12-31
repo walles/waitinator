@@ -118,6 +118,15 @@ void main() {
     expect(after.latest.isAfter(after.earliest), isTrue);
   });
 
+  test('Being stuck for long makes the range wider', () {
+    final observations = [(0, 30), (6, 26), (13, 20), (16, 17)];
+    final notStuck = width(createState(0, observations));
+    final short = width(createState(0, [...observations, (17, 17)]));
+    final long = width(createState(0, [...observations, (28, 17)]));
+    expect(short, lessThan(notStuck * 1.1));
+    expect(long, greaterThan(notStuck * 1.5));
+  });
+
   test('Being stuck on the last number before the target', () {
     final estimate =
         computeEstimate(createState(4, [(0, 1), (1, 2), (2, 3), (60, 3)]))!;

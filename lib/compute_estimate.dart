@@ -263,6 +263,24 @@ EtaState getUsedObservations(EtaState state) {
 
   final weight = (measurements + _guessWeight).toDouble();
   final guessed = _guessWeight * _guessedVariation * _guessedVariation;
-  final variance = (measured + guessed) / weight;
-  return (min(variance, _maxVariation * _maxVariation), weight);
+  const maxVariance = _maxVariation * _maxVariation;
+  final variance = min((measured + guessed) / weight, maxVariance);
+
+  // Still on the same number? On average we were half way through it when we
+  // first saw it. If the wait since then is unexpectedly long, that tells us the
+  // numbers are uneven. A short wait tells us nothing, since it isn't over yet.
+  final waitedMs =
+      state.last.timestamp.difference(previous.timestamp).inMicroseconds / 1000;
+  final overdue = waitedMs / msPerNumber - (1 - _offset);
+  if (overdue > 0) {
+    final withWait = min(
+        (variance * weight + overdue * overdue - _offsetVariance) /
+            (weight + 1),
+        maxVariance);
+    if (withWait > variance) {
+      return (withWait, weight + 1);
+    }
+  }
+
+  return (variance, weight);
 }

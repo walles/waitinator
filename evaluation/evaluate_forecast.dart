@@ -6,7 +6,7 @@
 // This needs "flutter test" because EtaState imports Flutter. It is outside of
 // test/ so that a plain "flutter test" doesn't run it.
 
-// ignore_for_file: avoid_print
+// ignore_for_file: avoid_print, invalid_use_of_visible_for_testing_member
 
 import 'dart:isolate';
 import 'dart:math';
@@ -114,15 +114,21 @@ double _firstStepMs(Random random, double variation) {
   return _msPerStep * _gamma(random, shape + 1) / shape * random.nextDouble();
 }
 
+/// With slow customers, one in 30 takes ten times as long as the others
+double _slowness(Random random, bool slowCustomers) =>
+    slowCustomers && random.nextInt(30) == 0 ? 10 : 1;
+
 /// Times for when the number changes in a take-a-number queue. Some customers
 /// don't show up.
-List<double> _ticketSteps(Random random, double variation) {
+List<double> _ticketSteps(Random random, double variation,
+    {bool slowCustomers = false}) {
   final steps = 20 + random.nextInt(81);
   var now = _firstStepMs(random, variation);
   final changes = [now];
   while (changes.length < steps) {
     final noShow = variation > 0 && random.nextInt(20) == 0;
-    now += _stepMs(random, variation) * (noShow ? 0.05 : 1);
+    now += _stepMs(random, variation) *
+        (noShow ? 0.05 : _slowness(random, slowCustomers));
     changes.add(now);
   }
   return changes;
@@ -130,7 +136,8 @@ List<double> _ticketSteps(Random random, double variation) {
 
 /// Times for when the line in front of the user gets shorter. Some people give
 /// up and leave.
-List<double> _lineSteps(Random random, double variation) {
+List<double> _lineSteps(Random random, double variation,
+    {bool slowCustomers = false}) {
   final people = 5 + random.nextInt(11);
   var now = _firstStepMs(random, variation);
   final changes = [now];
@@ -139,7 +146,7 @@ List<double> _lineSteps(Random random, double variation) {
       changes.add(now * random.nextDouble());
       continue;
     }
-    now += _stepMs(random, variation);
+    now += _stepMs(random, variation) * _slowness(random, slowCustomers);
     changes.add(now);
   }
   changes.sort();
@@ -231,6 +238,9 @@ class Forecast {
   /// 0 is at the first observation, 1 is at the target
   final double progress;
 
+  /// How long we have been on the same number, 1 is the average time per number
+  final double stuck;
+
   final bool early;
   final bool late;
 
@@ -245,8 +255,17 @@ class Forecast {
   final double jitter;
   final double? onPaceMove;
 
-  Forecast(this.observationCount, this.progress, this.early, this.late,
-      this.expired, this.width, this.score, this.jitter, this.onPaceMove);
+  Forecast(
+      this.observationCount,
+      this.progress,
+      this.stuck,
+      this.early,
+      this.late,
+      this.expired,
+      this.width,
+      this.score,
+      this.jitter,
+      this.onPaceMove);
 }
 
 double _ms(DateTime time) => time.microsecondsSinceEpoch / 1000;
@@ -276,6 +295,12 @@ List<Forecast> _replay(
             2 /
             width;
 
+    final last = getLastObservation(state)!;
+    final lastMs = _ms(last.timestamp) - _ms(state[0].timestamp);
+    final msPerNumber =
+        max(1.0, lastMs) / (last.position - state[0].position).abs();
+    final stuck = (now - _ms(last.timestamp)) / msPerNumber;
+
     double? onPaceMove;
     final middle = _middle(estimate);
     if (stepsLeft >= 2 && middle > now) {
@@ -288,6 +313,7 @@ List<Forecast> _replay(
     forecasts.add(Forecast(
         state.length,
         1 - stepsLeft / (queue.target - state[0].position).abs(),
+        stuck,
         served < low,
         served > high,
         high < now,
@@ -358,6 +384,16 @@ final Map<String, _Scenario> _scenarios = {
           _observeSteps(random, _lineSteps(random, variation), false, onChange)
     ),
   },
+  'Queue number, slow customers': (
+    variations: _queueVariations,
+    simulate: (random, variation) => _observeSteps(random,
+        _ticketSteps(random, variation, slowCustomers: true), true, false)
+  ),
+  'People in line, slow customers': (
+    variations: _queueVariations,
+    simulate: (random, variation) => _observeSteps(random,
+        _lineSteps(random, variation, slowCustomers: true), false, false)
+  ),
   'Batter, glancing': (variations: _batterVariations, simulate: _batter),
 };
 
@@ -411,6 +447,8 @@ typedef _Summary = List<(double, double, double, double, double)>;
     'progress 25-50%': (f) => f.progress >= 0.25 && f.progress < 0.5,
     'progress 50-75%': (f) => f.progress >= 0.5 && f.progress < 0.75,
     'progress 75-100%': (f) => f.progress >= 0.75,
+    'stuck for 1-4 numbers': (f) => f.stuck > 1 && f.stuck <= 4,
+    'stuck for 4+ numbers': (f) => f.stuck > 4,
   };
   output.writeln('\n## Breakdown at medium variation\n');
   output.writeln('| scenario | slice $_header');
