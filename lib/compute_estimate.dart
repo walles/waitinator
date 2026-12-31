@@ -83,17 +83,13 @@ EstimateRenderer? computeEstimate(EtaState allObservations) {
 
   // The offsets of the first and the last observation cancel out on average
   final numbersDone = (last.position - first.position).abs();
-  var paceNumbers = numbersDone.toDouble();
-  var msPerNumber = lastMs / paceNumbers;
+  var msPerNumber = lastMs / numbersDone;
 
   // If we have been told the same number again, then at best we're just about
   // to leave it. If even that is slower, then we know we're that slow.
   final latestObservationMs = msFromStart(state.last);
-  final numbersAtBest = numbersDone + 1 - _offset;
-  if (latestObservationMs / numbersAtBest > msPerNumber) {
-    paceNumbers = numbersAtBest;
-    msPerNumber = latestObservationMs / paceNumbers;
-  }
+  msPerNumber =
+      max(msPerNumber, latestObservationMs / (numbersDone + 1 - _offset));
 
   // On average we were half way through the first number when we saw it
   final averagePace = [
@@ -108,8 +104,8 @@ EstimateRenderer? computeEstimate(EtaState allObservations) {
   final (variance, weight) = _estimateVariance(state, msPerNumber);
 
   // Relative variance of msPerNumber
-  final paceVariance = variance / paceNumbers +
-      2 * _offsetVariance / (paceNumbers * paceNumbers);
+  final paceVariance = variance / numbersDone +
+      2 * _offsetVariance / (numbersDone * numbersDone);
   final paceFactor = exp(_t95(weight) * sqrt(paceVariance));
   final fastIteration = toDuration(msPerNumber / paceFactor);
   final slowIteration = toDuration(msPerNumber * paceFactor);
@@ -140,9 +136,9 @@ EstimateRenderer? computeEstimate(EtaState allObservations) {
     // (affects both the pace and what's left) and the first one (affects only
     // the pace).
     final relativeVariance = variance / numbers +
-        variance / paceNumbers +
-        _offsetVariance * pow(1 / numbers + 1 / paceNumbers, 2) +
-        _offsetVariance / (paceNumbers * paceNumbers);
+        variance / numbersDone +
+        _offsetVariance * pow(1 / numbers + 1 / numbersDone, 2) +
+        _offsetVariance / (numbersDone * numbersDone);
 
     // Dividing and multiplying by the same factor keeps the time positive, and
     // makes room for being very late.
@@ -284,7 +280,7 @@ EtaState getUsedObservations(EtaState state) {
             (weight + 1),
         maxVariance);
     if (withWait > variance) {
-      return (withWait, weight + 1);
+      return (withWait, weight);
     }
   }
 

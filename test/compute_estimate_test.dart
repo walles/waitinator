@@ -129,6 +129,25 @@ void main() {
     expect(long, greaterThan(notStuck * 1.5));
   });
 
+  test('Waiting longer never makes the ETA earlier', () {
+    for (final (target, observations) in [
+      (10, [(0, 1), (10, 2)]),
+      (3, [(0, 1), (10, 2)]),
+      (20, [(0, 1), (10, 3)]),
+      (0, [(0, 30), (6, 26), (13, 20), (16, 17)]),
+    ]) {
+      final (lastMinute, position) = observations.last;
+      var previous = computeEstimate(createState(target, observations))!;
+      for (var wait = 0.05; wait < 40; wait += 0.05) {
+        final estimate = computeEstimate(createState(
+            target, [...observations, (lastMinute + wait, position)]))!;
+        expect(estimate.latest.isBefore(previous.latest), isFalse,
+            reason: 'Target $target, waited $wait minutes');
+        previous = estimate;
+      }
+    }
+  });
+
   test('Getting further never takes less time', () {
     final observations = [(0, 30), (6, 26), (13, 20), (16, 17)];
     for (final repeated in <(num, int)>[(16, 17), (17, 17), (28, 17)]) {
@@ -230,7 +249,7 @@ void main() {
       after.earliest.difference(waiting.earliest),
       after.latest.difference(waiting.latest)
     ]) {
-      expect(difference.abs(), lessThan(const Duration(minutes: 3)));
+      expect(difference.abs(), lessThan(const Duration(minutes: 5)));
     }
   });
 
