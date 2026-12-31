@@ -81,7 +81,6 @@ The color theme of the app has to be set in a number of different places:
 ## TODO
 
 - Reloading the app when it was on the Graph tab should keep it on the Graph tab
-- Add a version / build number on the info screen
 - Hint user to provide more observations if the two ETAs are "too far" apart
 - Bold the lower bound time left number
 - Enable removing / correcting observations
@@ -119,3 +118,4 @@ The color theme of the app has to be set in a number of different places:
 - Replace the ETA algorithm. It now estimates how uneven the pace is, and aims
   for a 90% chance of you being served within the ETA span.
 - Record queues on the device, and add a button for sharing the recordings
+- Show the git hash as a version number on the info screen

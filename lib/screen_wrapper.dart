@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:waitinator/recordings.dart';
 
+/// Set by CI, see `test-and-deploy.yaml`. Empty in local builds.
+const _gitHash = String.fromEnvironment('GIT_HASH');
+
 /// See also `TabbedScreenWrapper`
 class ScreenWrapper extends StatelessWidget {
   final List<Widget> _children;
@@ -46,6 +49,7 @@ class ScreenWrapper extends StatelessWidget {
         onPressed: () {
           showAboutDialog(
               context: context,
+              applicationVersion: versionText(_gitHash),
               applicationLegalese: "© 2022 johan.walles@gmail.com",
               children: [
                 Padding(
@@ -57,6 +61,13 @@ class ScreenWrapper extends StatelessWidget {
         tooltip: 'About',
       ),
     ];
+  }
+
+  static String versionText(String gitHash) {
+    if (gitHash.isEmpty) {
+      return 'Development build';
+    }
+    return 'Version ${gitHash.substring(0, 7)}';
   }
 
   static Text infoText() {
