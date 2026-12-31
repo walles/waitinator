@@ -86,11 +86,6 @@ EstimateRenderer? computeEstimate(EtaState allObservations) {
   var paceNumbers = numbersDone.toDouble();
   var msPerNumber = lastMs / paceNumbers;
 
-  // On average we're half way through the numbers we have been told
-  (DateTime, double) halfWayThrough(Observation observation) =>
-      (observation.timestamp, observation.position + state.direction * _offset);
-  var paceEnd = halfWayThrough(last);
-
   // If we have been told the same number again, then at best we're just about
   // to leave it. If even that is slower, then we know we're that slow.
   final latestObservationMs = msFromStart(state.last);
@@ -98,12 +93,17 @@ EstimateRenderer? computeEstimate(EtaState allObservations) {
   if (latestObservationMs / numbersAtBest > msPerNumber) {
     paceNumbers = numbersAtBest;
     msPerNumber = latestObservationMs / paceNumbers;
-    paceEnd = (
-      state.last.timestamp,
-      (state.last.position + state.direction).toDouble()
-    );
   }
-  final averagePace = [halfWayThrough(first), paceEnd];
+
+  // On average we were half way through the first number when we saw it
+  final averagePace = [
+    (first.timestamp, first.position + state.direction * _offset),
+    (
+      first.timestamp.add(toDuration(
+          msPerNumber * ((state.target - first.position).abs() - _offset))),
+      state.target.toDouble()
+    ),
+  ];
 
   final (variance, weight) = _estimateVariance(state, msPerNumber);
 

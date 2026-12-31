@@ -117,11 +117,7 @@ class _EtaGraphPainter extends CustomPainter {
         Offset(timeToX(time, bounds), positionToY(position, bounds))
     ];
 
-    // Once we have arrived, the line continues past the target
-    canvas.save();
-    canvas.clipRect(bounds);
     canvas.drawLine(from, to, paint);
-    canvas.restore();
   }
 
   void _paintSamples(Canvas canvas, Rect bounds) {

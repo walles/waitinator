@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:test/test.dart';
 import 'package:waitinator/compute_estimate.dart';
 import 'package:waitinator/eta_state.dart';
@@ -186,16 +188,23 @@ void main() {
     }
   });
 
+  /// Where the average pace line is at some point in time
+  double paceAt(EtaState state, num minute) {
+    final [(t0, p0), (t1, p1)] = computeEstimate(state)!.averagePace;
+    final ms = minute * 60000 - t0.millisecondsSinceEpoch;
+    return p0 + (p1 - p0) * ms / t1.difference(t0).inMilliseconds;
+  }
+
   test('A long wait slows the pace down, a short one does not', () {
     final observations = [(0, 30), (6, 26), (13, 20), (16, 17)];
 
+    // Half way through 17 when we first saw it
     final short = createState(0, [...observations, (16.5, 17)]);
-    expect(computeEstimate(short)!.averagePace,
-        equals([(short[0].timestamp, 29.5), (short[3].timestamp, 16.5)]));
+    expect(paceAt(short, 16), closeTo(16.5, 0.001));
 
+    // Just about to leave 17 when we last saw it
     final long = createState(0, [...observations, (28, 17)]);
-    expect(computeEstimate(long)!.averagePace,
-        equals([(long[0].timestamp, 29.5), (long[4].timestamp, 16.0)]));
+    expect(paceAt(long, 28), closeTo(16, 0.001));
   });
 
   test('The end of a long wait hardly changes the estimate', () {
@@ -210,14 +219,38 @@ void main() {
     }
   });
 
-  test('Average pace goes from the first observation to the last', () {
+  test('Average pace goes from the first observation to the target', () {
     final up = createState(123, [(0, 53), (6, 60), (15, 66)]);
-    expect(computeEstimate(up)!.averagePace,
-        equals([(up[0].timestamp, 53.5), (up[2].timestamp, 66.5)]));
+    expect(computeEstimate(up)!.averagePace.first,
+        equals((up[0].timestamp, 53.5)));
+    expect(paceAt(up, 15), closeTo(66.5, 0.001));
+    expect(computeEstimate(up)!.averagePace.last.$2, equals(123));
 
     final down = createState(0, [(0, 10), (3, 8)]);
-    expect(computeEstimate(down)!.averagePace,
-        equals([(down[0].timestamp, 9.5), (down[1].timestamp, 7.5)]));
+    expect(computeEstimate(down)!.averagePace.first,
+        equals((down[0].timestamp, 9.5)));
+    expect(paceAt(down, 3), closeTo(7.5, 0.001));
+    expect(computeEstimate(down)!.averagePace.last.$2, equals(0));
+  });
+
+  test('Average pace gets to the target inside of the ETA range', () {
+    final random = Random(1);
+    for (var i = 0; i < 1000; i++) {
+      final observations = [(0, 0)];
+      while (observations.length < 6) {
+        final (minute, position) = observations.last;
+        observations.add((
+          minute + 1 + random.nextInt(10),
+          position + max(0, random.nextInt(16) - 6)
+        ));
+      }
+      if (observations.last.$2 == 0) continue;
+
+      final estimate = computeEstimate(createState(60, observations))!;
+      final arrival = estimate.averagePace.last.$1;
+      expect(arrival.isBefore(estimate.earliest), isFalse);
+      expect(arrival.isAfter(estimate.latest), isFalse);
+    }
   });
 
   test('There is nothing to extrapolate after arriving', () {
@@ -225,8 +258,8 @@ void main() {
     final estimate = computeEstimate(state)!;
     expect(estimate.fastEdge, isEmpty);
     expect(estimate.slowEdge, isEmpty);
-    expect(estimate.averagePace,
-        equals([(state[0].timestamp, 4.5), (state[2].timestamp, -0.5)]));
+    expect(paceAt(state, 6), closeTo(-0.5, 0.001));
+    expect(estimate.averagePace.last.$2, equals(0));
   });
 
   test('Starting at the target gives no estimate', () {
