@@ -186,8 +186,32 @@ void main() {
     }
   });
 
+  test('A long wait slows the pace down, a short one does not', () {
+    final observations = [(0, 30), (6, 26), (13, 20), (16, 17)];
+
+    final short = createState(0, [...observations, (16.5, 17)]);
+    expect(computeEstimate(short)!.averagePace,
+        equals([(short[0].timestamp, 29.5), (short[3].timestamp, 16.5)]));
+
+    final long = createState(0, [...observations, (28, 17)]);
+    expect(computeEstimate(long)!.averagePace,
+        equals([(long[0].timestamp, 29.5), (long[4].timestamp, 16.0)]));
+  });
+
+  test('The end of a long wait hardly changes the estimate', () {
+    final observations = [(0, 30), (6, 26), (13, 20), (16, 17), (28, 17)];
+    final waiting = computeEstimate(createState(0, observations))!;
+    final after = computeEstimate(createState(0, [...observations, (29, 16)]))!;
+    for (final difference in [
+      after.earliest.difference(waiting.earliest),
+      after.latest.difference(waiting.latest)
+    ]) {
+      expect(difference.abs(), lessThan(const Duration(minutes: 3)));
+    }
+  });
+
   test('Average pace goes from the first observation to the last', () {
-    final up = createState(123, [(0, 53), (6, 60), (15, 66), (20, 66)]);
+    final up = createState(123, [(0, 53), (6, 60), (15, 66)]);
     expect(computeEstimate(up)!.averagePace,
         equals([(up[0].timestamp, 53.5), (up[2].timestamp, 66.5)]));
 

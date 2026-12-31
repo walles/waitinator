@@ -9,8 +9,8 @@ class EstimateRenderer {
   final Duration _fastIteration;
   final Duration _slowIteration;
 
-  /// The average pace so far, as the (time, position) end points of a line from
-  /// the first observation to the last one.
+  /// The average pace so far, as the (time, position) end points of a line
+  /// between what the pace is measured from.
   final List<(DateTime, double)> averagePace;
 
   /// The highest progress we believe in at different points in time, as

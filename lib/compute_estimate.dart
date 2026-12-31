@@ -83,13 +83,33 @@ EstimateRenderer? computeEstimate(EtaState allObservations) {
 
   // The offsets of the first and the last observation cancel out on average
   final numbersDone = (last.position - first.position).abs();
-  final msPerNumber = lastMs / numbersDone;
+  var paceNumbers = numbersDone.toDouble();
+  var msPerNumber = lastMs / paceNumbers;
+
+  // On average we're half way through the numbers we have been told
+  (DateTime, double) halfWayThrough(Observation observation) =>
+      (observation.timestamp, observation.position + state.direction * _offset);
+  var paceEnd = halfWayThrough(last);
+
+  // If we have been told the same number again, then at best we're just about
+  // to leave it. If even that is slower, then we know we're that slow.
+  final latestObservationMs = msFromStart(state.last);
+  final numbersAtBest = numbersDone + 1 - _offset;
+  if (latestObservationMs / numbersAtBest > msPerNumber) {
+    paceNumbers = numbersAtBest;
+    msPerNumber = latestObservationMs / paceNumbers;
+    paceEnd = (
+      state.last.timestamp,
+      (state.last.position + state.direction).toDouble()
+    );
+  }
+  final averagePace = [halfWayThrough(first), paceEnd];
 
   final (variance, weight) = _estimateVariance(state, msPerNumber);
 
   // Relative variance of msPerNumber
-  final paceVariance = variance / numbersDone +
-      2 * _offsetVariance / (numbersDone * numbersDone);
+  final paceVariance = variance / paceNumbers +
+      2 * _offsetVariance / (paceNumbers * paceNumbers);
   final paceFactor = exp(_t95(weight) * sqrt(paceVariance));
   final fastIteration = toDuration(msPerNumber / paceFactor);
   final slowIteration = toDuration(msPerNumber * paceFactor);
@@ -106,12 +126,6 @@ EstimateRenderer? computeEstimate(EtaState allObservations) {
     edge.add((first.timestamp.add(toDuration(ms)), position.toDouble()));
   }
 
-  // On average we're half way through the numbers we have been told
-  final averagePace = [
-    for (final observation in [first, last])
-      (observation.timestamp, observation.position + state.direction * _offset)
-  ];
-
   if (numbersLeft <= 0) {
     // Already there
     return EstimateRenderer(first.timestamp, last.timestamp, last.timestamp,
@@ -126,9 +140,9 @@ EstimateRenderer? computeEstimate(EtaState allObservations) {
     // (affects both the pace and what's left) and the first one (affects only
     // the pace).
     final relativeVariance = variance / numbers +
-        variance / numbersDone +
-        _offsetVariance * pow(1 / numbers + 1 / numbersDone, 2) +
-        _offsetVariance / (numbersDone * numbersDone);
+        variance / paceNumbers +
+        _offsetVariance * pow(1 / numbers + 1 / paceNumbers, 2) +
+        _offsetVariance / (paceNumbers * paceNumbers);
 
     // Dividing and multiplying by the same factor keeps the time positive, and
     // makes room for being very late.
@@ -136,8 +150,6 @@ EstimateRenderer? computeEstimate(EtaState allObservations) {
     final ms = numbers * msPerNumber;
     return (ms / factor, ms * factor);
   }
-
-  final latestObservationMs = msFromStart(state.last);
 
   /// When will we have moved this many numbers from the last observation?
   (double, double) arrivalRange(double numbers) {
