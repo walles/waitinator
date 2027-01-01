@@ -99,6 +99,16 @@ void main() {
     expect(await recordingsText(), "0 10 1000\n0 20 2000\n0 30 3000\n");
   });
 
+  test('Only the recordings parse in the shared text', () {
+    final lines =
+        shareText("0 10 1000 7 2000\n123 53 4000\n").trimRight().split("\n");
+    expect(lines.first, startsWith("Here are my recorded queues"));
+    expect(lines.map(EtaState.deserialize).nonNulls, [
+      _queue(0, [(10, 1000), (7, 2000)]),
+      _queue(123, [(53, 4000)]),
+    ]);
+  });
+
   test('The queue is still ongoing if saving the recording fails', () async {
     SharedPreferencesAsyncPlatform.instance = _FullStorage();
     final queue = _queue(0, [(10, 1000), (7, 2000)]);

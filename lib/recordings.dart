@@ -64,6 +64,22 @@ Future<String> recordingsText() async {
       .join();
 }
 
+const _shareSubject = "Waitinator queue recordings";
+
+/// What to share, starting with an explanation for the human sharing it.
+///
+/// `EtaState.deserialize()` must return null for all lines in the explanation,
+/// so that they can be told apart from the recordings.
+@visibleForTesting
+String shareText(String recordings) {
+  return """
+Here are my recorded queues, for improving Waitinator's forecasts.
+
+Each line below is one queue: the number I was waiting for, then each number I entered and when, in milliseconds since 1970.
+
+$recordings""";
+}
+
 /// Share using the system's share sheet, or copy to the clipboard if there is
 /// none.
 Future<void> shareRecordings(BuildContext context) async {
@@ -72,15 +88,16 @@ Future<void> shareRecordings(BuildContext context) async {
     messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
-  final text = await recordingsText();
-  if (text.isEmpty) {
+  final recordings = await recordingsText();
+  if (recordings.isEmpty) {
     show("Nothing recorded yet");
     return;
   }
+  final text = shareText(recordings);
 
   try {
-    await SharePlus.instance
-        .share(ShareParams(text: text, mailToFallbackEnabled: false));
+    await SharePlus.instance.share(ShareParams(
+        subject: _shareSubject, text: text, mailToFallbackEnabled: false));
     return;
   } catch (e) {
     developer.log("Sharing failed, copying to the clipboard", error: e);

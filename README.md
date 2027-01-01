@@ -49,7 +49,8 @@ real queues. See [`evaluate_forecast.dart`](evaluation/evaluate_forecast.dart),
 which so far uses simulated queues only.
 
 Closing a queue in the app moves it to a list of recordings, kept on the device
-only. The share button shares all of them as text, one line per queue:
+only. The share button shares all of them as text, with an explanation for humans
+first, and then one line per queue:
 
 ```
 target position timestamp position timestamp ...
@@ -68,7 +69,8 @@ To analyze recordings:
   position was reached some time after the last entry with a different position,
   and no later than the first entry with the last position.
 - Positions can be mistyped.
-- `EtaState.deserialize()` parses a line.
+- `EtaState.deserialize()` parses a line. It returns null for the explanation, so
+  skip those lines.
 
 ### Color Theme
 
